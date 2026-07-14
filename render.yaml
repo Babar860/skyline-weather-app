@@ -1,0 +1,46 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec)
+# Deploys the Express backend as a web service and the Vite/React frontend
+# as a static site. Deploy by connecting this repo in Render and choosing
+# "New +" -> "Blueprint".
+#
+# No API keys or secrets are required -- Open-Meteo is fully keyless.
+
+services:
+  - type: web
+    name: skyline-server
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: 4000
+      - key: API_BASE_URL
+        value: https://api.open-meteo.com
+      - key: GEOCODING_API_BASE_URL
+        value: https://geocoding-api.open-meteo.com
+      # Set this to the deployed static site's URL after first deploy
+      # (Render assigns it, e.g. https://skyline-client.onrender.com), so
+      # the backend's CORS check only allows our own frontend.
+      - key: CORS_ORIGIN
+        value: https://skyline-client.onrender.com
+
+  - type: web
+    name: skyline-client
+    runtime: static
+    rootDir: client
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      # Point this at the deployed backend's URL + /api once skyline-server
+      # has its own Render URL (see note above -- Render's blueprint env-var
+      # linking only exposes bare hostnames across services, so the full
+      # "https://<host>/api" value is set manually here after first deploy).
+      - key: VITE_API_BASE_URL
+        value: https://skyline-server.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
